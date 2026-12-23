@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "GG-O · Văn hóa Hàn · Niềm vui · Cộng đồng",
+  "name": "GG-O · Cộng đồng ẩn danh",
   "short_name": "GG-O",
-  "description": "Thể hiện gu riêng, trò chuyện ẩn danh.",
+  "description": "Chẳng cần biết tên, vẫn có thể hiểu nhau.",
   "lang": "vi",
   "start_url": "/",
   "scope": "/",
