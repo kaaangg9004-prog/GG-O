@@ -1,0 +1,30 @@
+{
+  "headers": [
+    {
+      "source": "/ggo-region.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/ggo-region.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "VN"
+        }
+      ],
+      "destination": "/region-vi.json"
+    },
+    {
+      "source": "/ggo-region.json",
+      "destination": "/region-ko.json"
+    }
+  ]
+}

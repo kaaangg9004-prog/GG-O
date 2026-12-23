@@ -1,24 +1,38 @@
 'use client';
 
-import {Children,cloneElement,createContext,isValidElement,useContext,useEffect,useMemo,useState} from 'react';
+import {Children,cloneElement,createContext,isValidElement,useContext,useEffect,useMemo,useState,useRef} from 'react';
 import type {ReactElement,ReactNode} from 'react';
 import {defaultLocale,localizedImage,translateText} from '@/lib/i18n';
 import type {Locale} from '@/lib/i18n';
 
 type LocaleContextValue={locale:Locale;setLocale:(locale:Locale)=>void};
 // Standalone components keep their source language; the published app is
-// always wrapped in LocaleProvider and starts in Korean.
+// always wrapped in LocaleProvider and falls back to Korean.
 const LocaleContext=createContext<LocaleContextValue>({locale:'ko',setLocale:()=>{}});
 export const useLocale=()=>useContext(LocaleContext);
 export function LocaleProvider({children,initialLocale=defaultLocale}:{children:ReactNode;initialLocale?:Locale}) {
   const [locale,setCurrent]=useState<Locale>(initialLocale);
+  const manual=useRef(false);
+  const [pending,setPending]=useState(initialLocale==='ko');
+  useEffect(()=>{
+    if(initialLocale!=='ko')return;
+    const controller=new AbortController();
+    let live=true;
+    const timer=setTimeout(()=>{controller.abort();setPending(false);},1400);
+    fetch('/ggo-region.json',{cache:'no-store',signal:controller.signal})
+      .then(response=>response.ok?response.json():null)
+      .then(region=>{if(live&&!manual.current&&!controller.signal.aborted&&region?.locale==='vi')setCurrent('vi');})
+      .catch(()=>{})
+      .finally(()=>{clearTimeout(timer);if(live)setPending(false);});
+    return ()=>{live=false;clearTimeout(timer);controller.abort();};
+  },[initialLocale]);
   useEffect(()=>{
     document.documentElement.lang=locale;
     const manifest=document.querySelector<HTMLLinkElement>('link[rel=manifest]');
     if(manifest)manifest.href=locale==='vi'?'/manifest.webmanifest':`/manifest.${locale}.webmanifest`;
   },[locale]);
-  const value=useMemo(()=>({locale,setLocale:setCurrent}),[locale]);
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  const value=useMemo(()=>({locale,setLocale:(next:Locale)=>{manual.current=true;setPending(false);setCurrent(next);}}),[locale]);
+  return <LocaleContext.Provider value={value}>{pending&&<style>{'@media screen{body{animation:ggoReveal 0.01s 1.6s both}@keyframes ggoReveal{from{visibility:hidden}to{visibility:visible}}}'}</style>}{children}</LocaleContext.Provider>;
 }
 const attributes=['aria-label','aria-description','placeholder','title','alt'] as const;
 function primitive(children:ReactNode):string|null {
