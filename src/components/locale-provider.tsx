@@ -2,29 +2,22 @@
 
 import {Children,cloneElement,createContext,isValidElement,useContext,useEffect,useMemo,useState} from 'react';
 import type {ReactElement,ReactNode} from 'react';
-import {defaultLocale,isLocale,LOCALE_KEY,localizedImage,translateText} from '@/lib/i18n';
+import {defaultLocale,localizedImage,translateText} from '@/lib/i18n';
 import type {Locale} from '@/lib/i18n';
 
 type LocaleContextValue={locale:Locale;setLocale:(locale:Locale)=>void};
 // Standalone components keep their source language; the published app is
-// always wrapped in LocaleProvider and starts in Vietnamese.
+// always wrapped in LocaleProvider and starts in Korean.
 const LocaleContext=createContext<LocaleContextValue>({locale:'ko',setLocale:()=>{}});
 export const useLocale=()=>useContext(LocaleContext);
 export function LocaleProvider({children,initialLocale=defaultLocale}:{children:ReactNode;initialLocale?:Locale}) {
-  const [locale,setCurrent]=useState<Locale>(initialLocale),[ready,setReady]=useState(false);
-  useEffect(()=>{
-    try{const saved=localStorage.getItem(LOCALE_KEY);if(isLocale(saved))setCurrent(saved);}catch{}
-    setReady(true);
-    const sync=(event:StorageEvent)=>{if(event.key===LOCALE_KEY&&isLocale(event.newValue))setCurrent(event.newValue);};
-    window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);
-  },[]);
+  const [locale,setCurrent]=useState<Locale>(initialLocale);
   useEffect(()=>{
     document.documentElement.lang=locale;
     const manifest=document.querySelector<HTMLLinkElement>('link[rel=manifest]');
     if(manifest)manifest.href=locale==='vi'?'/manifest.webmanifest':`/manifest.${locale}.webmanifest`;
-    if(ready)try{localStorage.setItem(LOCALE_KEY,locale);}catch{}
-  },[locale,ready]);
-  const value=useMemo(()=>({locale,setLocale:(next:Locale)=>{setCurrent(next);try{localStorage.setItem(LOCALE_KEY,next);}catch{}}}),[locale]);
+  },[locale]);
+  const value=useMemo(()=>({locale,setLocale:setCurrent}),[locale]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 const attributes=['aria-label','aria-description','placeholder','title','alt'] as const;

@@ -4,7 +4,7 @@ import {products,articles,events,seedPosts} from './data';
 
 export type Locale='ko'|'vi'|'en';
 export const LOCALE_KEY='ggo-language-v1';
-export const defaultLocale:Locale='vi';
+export const defaultLocale:Locale='ko';
 export const isLocale=(value:unknown):value is Locale=>value==='ko'||value==='vi'||value==='en';
 const overrides:Record<Exclude<Locale,'ko'>,Record<string,string>>={
   vi:{
