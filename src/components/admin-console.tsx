@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {createPortal} from "react-dom";
+import {getSupabase} from "@/lib/supabase-service";
 import type { ReactNode } from "react";
 import {
   Check,
@@ -235,6 +237,7 @@ export function AdminConsole({
               {label}
             </button>
           ))}
+          {!demo && currentMemberId && <PixelCareMenu key={currentMemberId} />}
         </nav>
         <div className="admin-content">
           <div className="admin-content-title">
@@ -798,4 +801,88 @@ function SiteSettingsEditor({
       </button>
     </form>,
   );
+}
+
+// The editor itself is returned only after a fresh server-side owner check.
+function PixelCareMenu() {
+  const [allowed, setAllowed] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [source, setSource] = useState('');
+  const [failed, setFailed] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const target = '#admin?tool=pixelcare';
+  useEffect(() => {
+    const client = getSupabase();
+    if (!client) return;
+    let live = true;
+    const sync = () => setOpened(window.location.hash === target);
+    sync();
+    window.addEventListener('hashchange', sync);
+    const check = async () => {
+      try {
+        const {data, error} = await client.rpc('ggo_pixelcare', {action_name:'access'});
+        if (live) setAllowed(!error && data === true);
+      } catch { if (live) setAllowed(false); }
+    };
+    void check();
+    const refresh = () => { if (!document.hidden) void check(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      live = false;
+      window.removeEventListener('hashchange', sync);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (!allowed || !opened) { setSource(''); return; }
+    const client = getSupabase();
+    if (!client) return;
+    let live = true;
+    setFailed(false);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    async function loadEditor() {
+      if (!client) return;
+      try {
+        const {data, error} = await client.rpc('ggo_pixelcare', {action_name:'page'});
+        if (error || typeof data !== 'string') throw Error();
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+        const checksum = Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2,'0')).join('');
+        if (checksum !== '26caffd8ff1c1d83a27991877408f9c5ec5bab7ced5b6aacf7aec628786f15b1') throw Error();
+        if (live) setSource(data);
+      } catch { if (live) setFailed(true); }
+    }
+    async function handle(event: MessageEvent) {
+      const child = frame.current?.contentWindow;
+      if (!client || !child || event.source !== child || event.origin !== location.origin) return;
+      const {pcRequest, url, obj} = event.data || {};
+      if (typeof pcRequest !== 'string' || !['/agree','/samples','/delete-all'].includes(url)) return;
+      try {
+        const {data,error} = await client.rpc('ggo_pixelcare',{action_name:url,payload:obj});
+        if (live) child.postMessage({pcReply:pcRequest,ok:!error,value:data},location.origin);
+      } catch { if (live) child.postMessage({pcReply:pcRequest,ok:false},location.origin); }
+    }
+    window.addEventListener('message', handle);
+    void loadEditor();
+    return () => {
+      live=false;
+      window.removeEventListener('message', handle);
+      document.body.style.overflow = previous;
+    };
+  }, [allowed,opened]);
+  if (!allowed) return null;
+  return <>
+    <button type="button" onClick={()=>{window.location.hash=target; setOpened(true);}}>
+      <span className="admin-menu-dot" />PixelCare · 사진 보정
+    </button>
+    {opened && createPortal(
+      <div role="dialog" aria-label="PixelCare" aria-modal="true" style={{position:'fixed',inset:0,zIndex:2147483600,background:'#101316',color:'#fff',display:'flex',flexDirection:'column',height:'100dvh'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'8px 16px',background:'#192228',paddingTop:'max(8px, env(safe-area-inset-top))'}}>
+          <button type="button" style={{color:'#fff',padding:6}} onClick={()=>{window.location.hash='admin';setOpened(false);}}>← 사이트 관리</button>
+          <span style={{color:'#83ead1',fontSize:12}}>GG-O · 관리자 전용</span>
+        </div>
+        {source ? <iframe title="PixelCare 사진 보정" ref={frame} srcDoc={source} referrerPolicy="no-referrer" style={{flex:1,minHeight:0,width:'100%',border:0}}/> :
+          <p style={{margin:'auto',color:'#fff'}}>{failed?'페이지를 열지 못했어요. 다시 로그인해 주세요.':'사진 편집기를 여는 중…'}</p>}
+      </div>, document.body)}
+  </>;
 }
