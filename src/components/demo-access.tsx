@@ -1,5 +1,6 @@
 'use client';
 
+import {countVisit} from '@/lib/daily-visit';
 import {useLocalized} from './locale-provider';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ADMIN_NOTICE_KEY} from '@/lib/admin-notice';
@@ -37,6 +38,13 @@ export default function DemoAccess(){
     return()=>{active=false;};
   },[]);
   useEffect(()=>{if(!loggedIn)return;setLoginRequested(false);const resume=pending.current;pending.current=null;resume?.();},[loggedIn]);
+  useEffect(()=>{
+    if(checking)return;
+    const record=()=>{void countVisit();};
+    record();
+    document.addEventListener('visibilitychange',record);
+    return ()=>document.removeEventListener('visibilitychange',record);
+  },[checking]);
   const logout=async()=>{
     const client=getSupabase();if(client){const {error}=await client.auth.signOut();if(error){setAuthError('로그아웃하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');return;}}
     if (memberIdentity) {

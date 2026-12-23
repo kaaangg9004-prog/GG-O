@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import {TrafficMenu} from './traffic-menu';
 import {createPortal} from "react-dom";
 import {getSupabase} from "@/lib/supabase-service";
 import type { ReactNode } from "react";
@@ -237,6 +238,7 @@ export function AdminConsole({
               {label}
             </button>
           ))}
+          {!demo && currentMemberId && <TrafficMenu key={'traffic'+currentMemberId} />}
           {!demo && currentMemberId && <PixelCareMenu key={currentMemberId} />}
         </nav>
         <div className="admin-content">
