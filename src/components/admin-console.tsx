@@ -848,7 +848,7 @@ function PixelCareMenu() {
         if (error || typeof data !== 'string') throw Error();
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
         const checksum = Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2,'0')).join('');
-        if (checksum !== '1d8a88491e24678031d9c7dcc7e07bcdb56c64159ad68229782e79d00c1b1798' && checksum !== '29bed2c8504364d5b23d4f105364775954df997f0c4c078ad2783e287678fe0e') throw Error();
+        if (checksum !== '1d8a88491e24678031d9c7dcc7e07bcdb56c64159ad68229782e79d00c1b1798' && checksum !== 'a043e0f2c19421c6749ca48e625a8183fc29f4953cbf947aa2211d00ee7b5612') throw Error();
         if (live) setSource(data);
       } catch { if (live) setFailed(true); }
     }
